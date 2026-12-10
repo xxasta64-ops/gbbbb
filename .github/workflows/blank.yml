@@ -1,1 +1,49 @@
-Expand-Archive -Path "3amoo-website-repo.zip" -DestinationPath "3amoo-website-repo"
+name: Build and Deploy Website
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unzip the website archive
+        run: |
+          mkdir -p site
+          ZIPFILE=$(ls *.zip 2>/dev/null | head -n 1)
+          if [ -z "$ZIPFILE" ]; then
+            echo "No .zip file found in the repo root. Upload your website zip (e.g. 3amoo-website-repo.zip) to the repo root and push again."
+            exit 1
+          fi
+          echo "Found $ZIPFILE — extracting..."
+          unzip -o "$ZIPFILE" -d site
+
+      - name: Upload site as Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: 'site'
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
